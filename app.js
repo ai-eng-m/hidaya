@@ -42,7 +42,7 @@ async function route(){
   if(p[0]==='read')return read(+p[1],+p[2]||0);
   if(p[0]==='search')return search();
   if(p[0]==='bookmarks')return bmView();
-  if(p[0]==='prayer')return prayer();
+  if(p[0]==='prayer')return p[1]==='month'?pmonth(+p[2]||0):prayer();
   if(p[0]==='settings')return settings();
   home();
 }
@@ -166,13 +166,44 @@ function nextPrayer(t){
 async function prayer(){
   setTab('prayer');setTitle('مواقيت الصلاة',false);
   const city=LS.get('city','غزة');
-  view.innerHTML=`<select id="city">${Object.keys(CITIES).map(c=>`<option ${c===city?'selected':''}>${c}</option>`).join('')}</select><div id="pl" class="card"><div class="empty">...</div></div>`;
+  view.innerHTML=`<div class="tabsw"><button class="on">اليوم</button><button onclick="location.hash='#/prayer/month'">الشهر (رزنامة)</button></div><select id="city">${Object.keys(CITIES).map(c=>`<option ${c===city?'selected':''}>${c}</option>`).join('')}</select><div id="pl" class="card"><div class="empty">...</div></div>`;
   $('#city').onchange=e=>{LS.set('city',e.target.value);prayer()};
   const t=await getTimes();
   if(!$('#pl'))return;
   if(!t){$('#pl').innerHTML='<div class="empty">تحتاج إنترنت لتحميل المواقيت أول مرة</div>';return}
   const n=nextPrayer(t)[2];
   $('#pl').innerHTML=Object.keys(PN).map(k=>`<div class="pt${k===n?' next':''}"><span>${PN[k]}</span><span>${ar(t[k])}</span></div>`).join('');
+}
+
+
+const MN=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
+const WD=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+async function getMonth(y,m){
+  const city=LS.get('city','غزة');const c=CITIES[city]||CITIES['غزة'];
+  const key=`m|${city}|${y}-${m}`;const all=LS.get('pm',{});
+  if(all[key])return all[key];
+  const r=await fetch(`https://api.aladhan.com/v1/calendar/${y}/${m}?latitude=${c[0]}&longitude=${c[1]}&method=${c[3]}&timezonestring=${c[2]}`);
+  const j=await r.json();
+  const rows=j.data.map(d=>[d.timings.Fajr,d.timings.Sunrise,d.timings.Dhuhr,d.timings.Asr,d.timings.Maghrib,d.timings.Isha].map(x=>x.slice(0,5)));
+  const keys=Object.keys(all);if(keys.length>8)delete all[keys[0]];
+  all[key]=rows;LS.set('pm',all);return rows;
+}
+async function pmonth(off){
+  setTab('prayer');setTitle('رزنامة الصلاة',false);
+  const city=LS.get('city','غزة');
+  const now=new Date();const dt=new Date(now.getFullYear(),now.getMonth()+off,1);
+  const y=dt.getFullYear(),m=dt.getMonth()+1;
+  view.innerHTML=`<div class="tabsw"><button onclick="location.hash='#/prayer'">اليوم</button><button class="on">الشهر (رزنامة)</button></div>
+  <div class="mhead"><button class="mnav" onclick="location.hash='#/prayer/month/${off+1}'">›</button><div><b>${MN[m-1]} ${ar(y)}</b><small>${city}</small></div><button class="mnav" onclick="location.hash='#/prayer/month/${off-1}'">‹</button></div>
+  <div class="card mcard" id="mc"><div class="empty">...</div></div>`;
+  try{
+    const rows=await getMonth(y,m);if(!$('#mc'))return;
+    const today=off===0?now.getDate():0;
+    let h='<table class="mt"><thead><tr><th>اليوم</th><th>الفجر</th><th>الشروق</th><th>الظهر</th><th>العصر</th><th>المغرب</th><th>العشاء</th></tr></thead><tbody>';
+    rows.forEach((r,i)=>{const d=i+1;const wd=new Date(y,m-1,d).getDay();h+=`<tr class="${d===today?'td':''}${wd===5?' fr':''}"><td><b>${ar(d)}</b><small>${WD[wd]}</small></td>${r.map(x=>`<td>${ar(x)}</td>`).join('')}</tr>`});
+    $('#mc').innerHTML=h+'</tbody></table>';
+    if(today){const el=document.querySelector('.mt .td');if(el)setTimeout(()=>el.scrollIntoView({block:'center'}),80)}
+  }catch(e){if($('#mc'))$('#mc').innerHTML='<div class="empty">تحتاج إنترنت لتحميل رزنامة هذا الشهر أول مرة</div>'}
 }
 
 function settings(){
