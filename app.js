@@ -219,10 +219,10 @@ function settings(){
 
 function dedication(){
   const d=document.createElement('div');d.id='ded';
-  d.innerHTML=`<div class="box"><div class="orn">✦ ❁ ✦</div><div class="nm">هداية</div><div class="ln"></div><h2>هذا التطبيق إهداء إلى أمي الغالية<span class="mom">إم محمد عبدالعال</span></h2><p>اللهم أطل في عمرها، واحفظها،<br>واجعل القرآن ربيع قلبها</p></div>`;
+  d.innerHTML=`<div class="box"><div class="orn">✦ ❁ ✦</div><div class="nm">هداية</div><div class="ln"></div><h2>هذا التطبيق إهداء إلى أمي الغالية<span class="mom">إم محمد عبدالعال</span></h2><p>اللهم امنحها الصحة والعافية،<br>وأطل في عمرها على طاعتك،<br>واجعل القرآن ربيع قلبها</p></div>`;
   document.body.appendChild(d);
   const close=()=>{d.style.transition='opacity .7s';d.style.opacity=0;setTimeout(()=>d.remove(),700)};
-  setTimeout(close,4500);d.onclick=close;
+  setTimeout(close,6500);d.onclick=close;
 }
 applyPrefs();
 dedication();
