@@ -194,7 +194,7 @@ async function pmonth(off){
   const now=new Date();const dt=new Date(now.getFullYear(),now.getMonth()+off,1);
   const y=dt.getFullYear(),m=dt.getMonth()+1;
   view.innerHTML=`<div class="tabsw"><button onclick="location.hash='#/prayer'">اليوم</button><button class="on">الشهر (رزنامة)</button></div>
-  <div class="mhead"><button class="mnav" onclick="location.hash='#/prayer/month/${off+1}'">›</button><div><b>${MN[m-1]} ${ar(y)}</b><small>${city}</small></div><button class="mnav" onclick="location.hash='#/prayer/month/${off-1}'">‹</button></div>
+  <div class="mhead"><button class="mnav" onclick="location.hash='#/prayer/month/${off-1}'">›</button><div><b>${MN[m-1]} ${ar(y)}</b><small>${city}</small></div><button class="mnav" onclick="location.hash='#/prayer/month/${off+1}'">‹</button></div>
   <div class="card mcard" id="mc"><div class="empty">...</div></div>`;
   try{
     const rows=await getMonth(y,m);if(!$('#mc'))return;
