@@ -58,6 +58,65 @@ function home(){
   }else{
     h+=`<div class="card hero"><h2>بسم الله الرحمن الرحيم</h2><p>ابدأ القراءة، وهداية بتحفظلك وين وقفت تلقائياً.</p><a class="btn" href="#/read/1">ابدأ من الفاتحة</a></div>`;
   }
+const $=s=>document.querySelector(s);
+const LS={get:(k,d)=>{try{const v=localStorage.getItem('hd_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>localStorage.setItem('hd_'+k,JSON.stringify(v))};
+let Q=null, NORM=null;
+const AR=['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+const ar=n=>String(n).replace(/\d/g,d=>AR[d]);
+const norm=s=>s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const CITIES={'غزة':[31.5017,34.4668,'Asia/Gaza',5],'القدس':[31.7683,35.2137,'Asia/Jerusalem',5],'رام الله':[31.9038,35.2034,'Asia/Hebron',5],'الخليل':[31.5326,35.0998,'Asia/Hebron',5],'نابلس':[32.2211,35.2544,'Asia/Hebron',5],'عمّان':[31.9454,35.9284,'Asia/Amman',23],'القاهرة':[30.0444,31.2357,'Africa/Cairo',5],'مكة':[21.3891,39.8579,'Asia/Riyadh',4],'المدينة':[24.5247,39.5692,'Asia/Riyadh',4],'إسطنبول':[41.0082,28.9784,'Europe/Istanbul',13],'بيروت':[33.8938,35.5018,'Asia/Beirut',5],'دمشق':[33.5138,36.2765,'Asia/Damascus',5]};
+
+function applyPrefs(){
+  document.documentElement.dataset.theme=LS.get('theme','light');
+  document.documentElement.style.setProperty('--fs',LS.get('fs',26)+'px');
+}
+$('#theme').onclick=()=>{LS.set('theme',LS.get('theme','light')==='dark'?'light':'dark');applyPrefs()};
+$('#back').onclick=()=>history.back();
+
+async function load(){
+  if(Q)return;
+  const parts=await Promise.all(Array.from({length:13},(_, i)=>fetch('q'+(i+1)+'.json').then(r=>r.json())));Q=[].concat(...parts);
+}
+function ensureNorm(){
+  if(NORM)return;NORM=[];
+  Q.forEach(s=>s.v.forEach((v,i)=>NORM.push([s.n,i+1,norm(v[0])])));
+}
+function setTitle(t,back){$('#title').textContent=t;$('#back').hidden=!back}
+function setTab(t){document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===t))}
+const view=$('#view');
+
+function bookmarks(){return LS.get('bm',[])}
+const isBm=(s,a)=>bookmarks().some(b=>b[0]===s&&b[1]===a);
+
+/* routes */
+async function route(){
+  await load();
+  const h=location.hash.replace(/^#/,'')||'/';
+  const p=h.split('/').filter(Boolean);
+  window.scrollTo(0,0);
+  if(obs){obs.disconnect();obs=null}
+  if(!p.length)return home();
+  if(p[0]==='index')return index(p[1]||'surah');
+  if(p[0]==='read')return read(+p[1],+p[2]||0);
+  if(p[0]==='search')return search();
+  if(p[0]==='bookmarks')return bmView();
+  if(p[0]==='prayer')return prayer();
+  if(p[0]==='settings')return settings();
+  home();
+}
+window.addEventListener('hashchange',route);
+
+function home(){
+  setTab('home');setTitle('هداية',false);
+  const last=LS.get('last',null);
+  let h='';
+  if(last){
+    const s=Q[last[0]-1];
+    h+=`<div class="card hero"><h2>كمّل من وين وقفت</h2><p>سورة ${s.a} - آية ${ar(last[1])}</p><a class="btn" href="#/read/${last[0]}/${last[1]}">تابع القراءة</a></div>`;
+  }else{
+    h+=`<div class="card hero"><h2>بسم الله الرحمن الرحيم</h2><p>ابدأ القراءة، وهداية بتحفظلك وين وقفت تلقائياً.</p><a class="btn" href="#/read/1">ابدأ من الفاتحة</a></div>`;
+  }
   h+=`<div class="card" id="nextp"><b>الصلاة القادمة</b><div id="nextv" class="empty" style="padding:8px 0">...</div></div>`;
   h+=`<div class="card"><a class="btn sec" href="#/index">فهرس السور</a> <a class="btn sec" href="#/search">بحث</a></div>`;
   view.innerHTML=h;
@@ -148,11 +207,11 @@ function search(){
 const PN={Fajr:'الفجر',Sunrise:'الشروق',Dhuhr:'الظهر',Asr:'العصر',Maghrib:'المغرب',Isha:'العشاء'};
 async function getTimes(){
   const city=LS.get('city','غزة');const c=CITIES[city]||CITIES['غزة'];
-  const d=new Date();const key=`${city}|${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+  const d=new Date();const key=`v2|${city}|${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
   const cache=LS.get('pt',null);
   if(cache&&cache.key===key)return cache.t;
   try{
-    const r=await fetch(`https://api.aladhan.com/v1/timingsByCity/${d.getDate()}-${d.getMonth()+1}-${d.getFullYear()}?city=${c[0]}&country=${encodeURIComponent(c[1])}&method=${LS.get('method',3)}`);
+    const r=await fetch(`https://api.aladhan.com/v1/timings/${d.getDate()}-${d.getMonth()+1}-${d.getFullYear()}?latitude=${c[0]}&longitude=${c[1]}&method=${c[3]}&timezonestring=${c[2]}`);
     const j=await r.json();const t={};
     Object.keys(PN).forEach(k=>t[k]=j.data.timings[k].slice(0,5));
     LS.set('pt',{key,t});return t;
