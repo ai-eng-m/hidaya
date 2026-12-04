@@ -75,3 +75,5 @@ mark{background:rgba(184,146,74,.4);color:inherit}
 .mt tr.fr td{background:rgba(184,146,74,.1)}
 .mt tr.td td{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff}.mt tr.td td small{color:#e9dfbf}
 .mt tr.td td:first-child{border-radius:0 12px 12px 0}.mt tr.td td:last-child{border-radius:12px 0 0 12px}
+
+#ded h2 .mom{display:block;margin-top:6px;font-size:30px;color:#d9b45a;text-shadow:0 2px 16px rgba(201,162,75,.3)}
