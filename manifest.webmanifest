@@ -1,0 +1,1 @@
+{"name": "هداية", "short_name": "هداية", "lang": "ar", "dir": "rtl", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#0f5c4d", "theme_color": "#0f5c4d", "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]}
