@@ -4,6 +4,7 @@ const LS={get:(k,d)=>{try{const v=localStorage.getItem('hd_'+k);return v==null?d
 let Q=null, NORM=null;
 const AR=['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
 const ar=n=>String(n).replace(/\d/g,d=>AR[d]);
+const fmtMB=b=>b>=1048576?ar(Math.round(b/1048576))+' ميغا':ar(Math.round(b/1024))+' كيلو';
 const norm=s=>s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
 const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const CITIES={'غزة':[31.5017,34.4668,'Asia/Gaza',5],'القدس':[31.7683,35.2137,'Asia/Jerusalem',5],'رام الله':[31.9038,35.2034,'Asia/Hebron',5],'الخليل':[31.5326,35.0998,'Asia/Hebron',5],'نابلس':[32.2211,35.2544,'Asia/Hebron',5],'عمّان':[31.9454,35.9284,'Asia/Amman',23],'القاهرة':[30.0444,31.2357,'Africa/Cairo',5],'مكة':[21.3891,39.8579,'Asia/Riyadh',4],'المدينة':[24.5247,39.5692,'Asia/Riyadh',4],'إسطنبول':[41.0082,28.9784,'Europe/Istanbul',13],'بيروت':[33.8938,35.5018,'Asia/Beirut',5],'دمشق':[33.5138,36.2765,'Asia/Damascus',5]};
@@ -91,7 +92,7 @@ function read(n,focus){
   const s=Q[n-1];setTitle('سورة '+s.a,true);
   const last=LS.get('last',null);
   const rc=Audio2.reciter();
-  let h=`<div class="abar"><button class="abig" id="alb">▶ استمع للسورة</button><button class="arec" id="alr">${esc(rc.n)} ⚙</button></div><div class="sname">سورة ${s.a}<small>${s.t==='Meccan'?'مكية':'مدنية'} - ${ar(s.v.length)} آية</small></div>`;
+  let h=`<div class="abar"><button class="abig" id="alb">▶ استمع للسورة</button><button class="arec" id="alr">${esc(rc.n)} ⚙</button></div><div id="dlrow"></div><div class="sname">سورة ${s.a}<small>${s.t==='Meccan'?'مكية':'مدنية'} - ${ar(s.v.length)} آية</small></div>`;
   if(n!==1&&n!==9)h+=`<div class="bsm">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>`;
   h+='<div class="quran" id="q">';
   let pg=0;
@@ -107,6 +108,7 @@ function read(n,focus){
   q.onclick=e=>{const el=e.target.closest('.ay');if(el)sheet(n,+el.dataset.a)};
   $('#alb').onclick=()=>Audio2.playSurah(n);
   $('#alr').onclick=()=>location.hash='#/settings';
+  renderDlRow(n);
   if(focus){const el=q.querySelector(`[data-a="${focus}"]`);if(el)setTimeout(()=>el.scrollIntoView({block:'center'}),50)}
   // auto-save: topmost visible ayah
   let t=null;
@@ -224,12 +226,14 @@ function settings(){
   <div class="card"><b>المظهر</b><div class="tabsw" style="margin-top:8px"><button id="tl" class="${LS.get('theme','light')==='light'?'on':''}">فاتح</button><button id="td" class="${LS.get('theme','light')==='dark'?'on':''}">ليلي</button><button id="ts" class="${LS.get('theme','light')==='sepia'?'on':''}">سيبيا</button></div></div>
   <div class="card"><b>صوت التلاوة</b><select id="rcsel" style="width:100%;margin-top:8px">${RECITERS.map(r=>`<option value="${r.id}" ${Audio2.reciter().id===r.id?'selected':''}>${r.n}</option>`).join('')}</select><p style="color:var(--mut);font-size:13px">بعض الأصوات متوفرة للسورة كاملة فقط (بدون آية-آية)</p></div>
   
+  <div class="card"><b>السور المنزّلة (بدون نت)</b><div id="dllist" style="margin-top:8px"><div class="empty">...</div></div></div>
   <div class="card"><b>عن هداية</b><p style="color:var(--mut)">مجاني بالكامل، بدون حسابات. القراءة والعلامات محفوظة على جهازك فقط، والمصحف يعمل بدون إنترنت.</p></div>`;
   $('#fs').oninput=e=>{LS.set('fs',+e.target.value);applyPrefs()};
   $('#tl').onclick=()=>{LS.set('theme','light');applyPrefs();settings()};
   $('#td').onclick=()=>{LS.set('theme','dark');applyPrefs();settings()};
   $('#ts').onclick=()=>{LS.set('theme','sepia');applyPrefs();settings()};
   $('#rcsel').onchange=e=>{LS.set('reciter',e.target.value)};
+  renderDlList();
 }
 
 function dedication(){
@@ -260,5 +264,43 @@ function azl(cat){
     let n=parseInt(sp.textContent.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)))||0;
     n--;
     if(n<=0){sp.textContent='تم ✓';b.disabled=true}else sp.textContent=ar(n);
+  });
+}
+
+/* تنزيل السور */
+function renderDlRow(n){
+  const row=$('#dlrow');if(!row)return;
+  const draw=(cached,size,prog)=>{
+    if(prog!=null){row.innerHTML=`<button class="dlb" disabled>⏳ جاري التنزيل... ${ar(prog)}٪</button>`;return}
+    if(cached){row.innerHTML=`<button class="dlb done" id="dlb">✓ منزّلة — تشتغل بدون نت${size?' ('+fmtMB(size)+')':''}</button>`;
+      $('#dlb').onclick=async()=>{row.innerHTML='<button class="dlb" disabled>⏳ ...</button>';await Audio2.deleteSurah(n);renderDlRow(n)};return}
+    row.innerHTML=`<button class="dlb" id="dlb">⬇ نزّلها لتشتغل بدون نت<span id="dlsz"></span></button>`;
+    $('#dlb').onclick=async()=>{
+      try{await Audio2.downloadSurah(n,(g,t)=>{const el=$('#dlrow .dlb');if(el)el.textContent='⏳ جاري التنزيل... '+(t?ar(Math.round(g*100/t)):'')+'٪'});renderDlRow(n)}
+      catch(e){row.innerHTML='<button class="dlb" id="dlb">تعذّر التنزيل — جرّبي مرة ثانية</button>';$('#dlb').onclick=()=>renderDlRow(n)}
+    };
+    Audio2.sizeOf(n).then(sz=>{const el=$('#dlsz');if(el&&sz)el.textContent=' ('+fmtMB(sz)+')'});
+  };
+  Audio2.surahCached(n).then(async c=>{
+    let size=null;
+    if(c){const dls=LS.get('dls',{});size=dls[Audio2.surahUrl(Audio2.reciter(),n)]||null}
+    draw(c,size);
+  });
+}
+
+async function renderDlList(){
+  const el=$('#dllist');if(!el)return;
+  const list=await Audio2.listDownloads();
+  if(!list.length){el.innerHTML='<div class="empty" style="padding:6px 0">ما في سور منزّلة بعد.<br>افتحي أي سورة واضغطي "نزّلها لتشتغل بدون نت".</div>';return}
+  let total=0;
+  let h=list.map(d=>{total+=d.size;return `<div class="dlrow"><span>سورة ${Q[d.n-1]?Q[d.n-1].a:d.n} <small>(${esc(d.reciter)})</small></span><span class="dls">${fmtMB(d.size)}</span><button class="dld" data-u="${d.url}">حذف</button></div>`}).join('');
+  h+=`<div class="dlrow" style="border-top:1px solid var(--bd);padding-top:8px"><b>المجموع</b><b>${fmtMB(total)}</b></div>`;
+  el.innerHTML=h;
+  el.querySelectorAll('.dld').forEach(b=>b.onclick=async()=>{
+    const u=b.dataset.u;const m=u.match(/(\d{3})\.mp3$/);
+    const r=RECITERS.find(x=>u.startsWith(x.srv));
+    try{const c=await caches.open('hidaya-audio');await c.delete(u,{ignoreSearch:true})}catch(e){}
+    const dls=LS.get('dls',{});delete dls[u];LS.set('dls',dls);
+    renderDlList();
   });
 }
