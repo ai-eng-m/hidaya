@@ -102,3 +102,13 @@ header h1{font-family:'Reem Kufi','Amiri',serif;font-weight:600;letter-spacing:.
 .pmsg{flex:1;text-align:center;color:var(--mut)}
 body.has-pb #view{padding-bottom:80px}
 .azb:disabled{opacity:.6}
+
+/* v13: تنزيل السور */
+.dlb{width:100%;background:var(--card);color:var(--pri);border:2px dashed var(--pri);border-radius:14px;padding:12px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;margin-bottom:12px}
+.dlb.done{border-style:solid;color:var(--fg)}
+.dlb:disabled{opacity:.7;cursor:default}
+.dlrow{display:flex;align-items:center;gap:8px;padding:8px 0;font-size:15px}
+.dlrow span:first-child{flex:1}
+.dlrow small{color:var(--mut)}
+.dls{color:var(--mut);white-space:nowrap}
+.dld{background:none;border:1px solid var(--bd);border-radius:10px;color:#c0392b;padding:6px 12px;font-size:14px;cursor:pointer;font-family:inherit}
