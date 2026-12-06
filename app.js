@@ -43,6 +43,7 @@ async function route(){
   if(p[0]==='search')return search();
   if(p[0]==='bookmarks')return bmView();
   if(p[0]==='prayer')return p[1]==='month'?pmonth(+p[2]||0):prayer();
+  if(p[0]==='azkar')return azkar(p[1]||'morning');
   if(p[0]==='settings')return settings();
   home();
 }
@@ -58,7 +59,13 @@ function home(){
   }else{
     h+=`<div class="card hero"><h2>بسم الله الرحمن الرحيم</h2><p>ابدأ القراءة، وهداية بتحفظلك وين وقفت تلقائياً.</p><a class="btn" href="#/read/1">ابدأ من الفاتحة</a></div>`;
   }
+  const hr=new Date().getHours();
+  h+=`<div class="greet">${hr>=5&&hr<12?'صباح الخير':hr<18?'نهارك سعيد':'مساء الخير'} يا تسنيم 🤍</div>`;
+  const doy=Math.floor((Date.now()-new Date(new Date().getFullYear(),0,0).getTime())/864e5);
+  const ds=doy%114+1,da=(doy*7)%Q[ds-1].v.length+1;
+  h+=`<a class="card votd" href="#/read/${ds}/${da}"><b>آية اليوم</b><p class="quran" style="font-size:calc(var(--fs)*.8)">${esc(Q[ds-1].v[da-1][0])} ﴿${ar(da)}﴾</p><small>${Q[ds-1].a} · الآية ${ar(da)}</small></a>`;
   h+=`<div class="card" id="nextp"><b>الصلاة القادمة</b><div id="nextv" class="empty" style="padding:8px 0">...</div></div>`;
+  h+=`<div class="card"><a class="btn" href="#/azkar" style="width:100%;text-align:center">🌿 أذكار وأدعية</a></div>`;
   h+=`<div class="card"><a class="btn sec" href="#/index">فهرس السور</a> <a class="btn sec" href="#/search">بحث</a></div>`;
   view.innerHTML=h;
   getTimes().then(t=>{if(!t||!$('#nextv'))return;const n=nextPrayer(t);$('#nextv').innerHTML=n?`<span style="font-size:20px;color:var(--pri)">${n[0]} - ${n[1]}</span>`:'';}).catch(()=>{if($('#nextv'))$('#nextv').textContent='غير متاح بدون إنترنت'});
@@ -83,7 +90,8 @@ function read(n,focus){
   setTab('index');
   const s=Q[n-1];setTitle('سورة '+s.a,true);
   const last=LS.get('last',null);
-  let h=`<div class="sname">سورة ${s.a}<small>${s.t==='Meccan'?'مكية':'مدنية'} - ${ar(s.v.length)} آية</small></div>`;
+  const rc=Audio2.reciter();
+  let h=`<div class="abar"><button class="abig" id="alb">▶ استمع للسورة</button><button class="arec" id="alr">${esc(rc.n)} ⚙</button></div><div class="sname">سورة ${s.a}<small>${s.t==='Meccan'?'مكية':'مدنية'} - ${ar(s.v.length)} آية</small></div>`;
   if(n!==1&&n!==9)h+=`<div class="bsm">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>`;
   h+='<div class="quran" id="q">';
   let pg=0;
@@ -97,6 +105,8 @@ function read(n,focus){
   view.innerHTML=h;
   const q=$('#q');
   q.onclick=e=>{const el=e.target.closest('.ay');if(el)sheet(n,+el.dataset.a)};
+  $('#alb').onclick=()=>Audio2.playSurah(n);
+  $('#alr').onclick=()=>location.hash='#/settings';
   if(focus){const el=q.querySelector(`[data-a="${focus}"]`);if(el)setTimeout(()=>el.scrollIntoView({block:'center'}),50)}
   // auto-save: topmost visible ayah
   let t=null;
@@ -114,9 +124,11 @@ function read(n,focus){
 function sheet(n,a){
   const s=Q[n-1],bm=isBm(n,a);
   const el=$('#sheet');
-  el.innerHTML=`<div><p>${s.a} - آية ${ar(a)}</p><button class="btn" id="sb">${bm?'إزالة العلامة':'إضافة علامة ★'}</button><button class="btn sec" id="sl">وقفت هنا</button><button class="btn sec" id="sc">نسخ الآية</button></div>`;
+  const rc2=Audio2.reciter();
+  el.innerHTML=`<div><p>${s.a} - آية ${ar(a)}</p>${rc2.ay?`<button class="btn" id="sa">▶ استمع للآية (${esc(rc2.n)})</button>`:''}<button class="btn" id="sb">${bm?'إزالة العلامة':'إضافة علامة ★'}</button><button class="btn sec" id="sl">وقفت هنا</button><button class="btn sec" id="sc">نسخ الآية</button></div>`;
   el.hidden=false;
   el.onclick=e=>{if(e.target===el)el.hidden=true};
+  const sa=$('#sa');if(sa)sa.onclick=()=>{el.hidden=true;Audio2.playAyah(n,a)};
   $('#sb').onclick=()=>{let b=bookmarks();if(bm)b=b.filter(x=>!(x[0]===n&&x[1]===a));else b.unshift([n,a,Date.now()]);LS.set('bm',b);el.hidden=true;const sp=document.querySelector(`#q [data-a="${a}"]`);if(sp)sp.classList.toggle('bm',!bm)};
   $('#sl').onclick=()=>{LS.set('last',[n,a]);el.hidden=true;document.querySelectorAll('#q .mk').forEach(x=>x.classList.remove('mk'));const sp=document.querySelector(`#q [data-a="${a}"]`);if(sp)sp.classList.add('mk')};
   $('#sc').onclick=()=>{const t=Q[n-1].v[a-1][0]+' ﴿'+ar(a)+'﴾ ['+s.a+']';(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{});el.hidden=true};
@@ -209,12 +221,15 @@ async function pmonth(off){
 function settings(){
   setTab('settings');setTitle('إعدادات',false);
   view.innerHTML=`<div class="card"><b>حجم الخط</b><input type="range" id="fs" min="20" max="42" value="${LS.get('fs',26)}" style="width:100%"><div class="quran" style="line-height:2">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div></div>
-  <div class="card"><b>المظهر</b><div class="tabsw" style="margin-top:8px"><button id="tl" class="${LS.get('theme','light')==='light'?'on':''}">فاتح</button><button id="td" class="${LS.get('theme','light')==='dark'?'on':''}">ليلي</button></div></div>
+  <div class="card"><b>المظهر</b><div class="tabsw" style="margin-top:8px"><button id="tl" class="${LS.get('theme','light')==='light'?'on':''}">فاتح</button><button id="td" class="${LS.get('theme','light')==='dark'?'on':''}">ليلي</button><button id="ts" class="${LS.get('theme','light')==='sepia'?'on':''}">سيبيا</button></div></div>
+  <div class="card"><b>صوت التلاوة</b><select id="rcsel" style="width:100%;margin-top:8px">${RECITERS.map(r=>`<option value="${r.id}" ${Audio2.reciter().id===r.id?'selected':''}>${r.n}</option>`).join('')}</select><p style="color:var(--mut);font-size:13px">بعض الأصوات متوفرة للسورة كاملة فقط (بدون آية-آية)</p></div>
   
   <div class="card"><b>عن هداية</b><p style="color:var(--mut)">مجاني بالكامل، بدون حسابات. القراءة والعلامات محفوظة على جهازك فقط، والمصحف يعمل بدون إنترنت.</p></div>`;
   $('#fs').oninput=e=>{LS.set('fs',+e.target.value);applyPrefs()};
   $('#tl').onclick=()=>{LS.set('theme','light');applyPrefs();settings()};
   $('#td').onclick=()=>{LS.set('theme','dark');applyPrefs();settings()};
+  $('#ts').onclick=()=>{LS.set('theme','sepia');applyPrefs();settings()};
+  $('#rcsel').onchange=e=>{LS.set('reciter',e.target.value)};
 }
 
 function dedication(){
@@ -228,3 +243,22 @@ applyPrefs();
 dedication();
 route();
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!window.__r){window.__r=1;location.reload()}});navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{})}
+
+/* الأذكار */
+function azkar(cat){
+  setTab('azkar');setTitle('أذكار وأدعية',false);
+  let h='<div class="tabsw" style="flex-wrap:wrap">';
+  for(const g of AZKAR)h+=`<button class="${cat===g.id?'on':''}" onclick="location.hash='#/azkar/${g.id}'">${g.t}</button>`;
+  h+='</div><div id="azl"></div>';
+  view.innerHTML=h;azl(cat);
+}
+function azl(cat){
+  const g=AZKAR.find(x=>x.id===cat)||AZKAR[0];
+  $('#azl').innerHTML=g.items.map((it,i)=>`<div class="card"><b>${it.t}</b><p class="quran" style="font-size:calc(var(--fs)*.75);line-height:2;margin:8px 0">${it.d}</p>${it.c>1?`<button class="btn sec azb" data-i="${i}">التكرار: <span id="azc${i}">${ar(it.c)}</span></button>`:''}</div>`).join('');
+  document.querySelectorAll('.azb').forEach(b=>b.onclick=()=>{
+    const sp=$('#azc'+b.dataset.i);
+    let n=parseInt(sp.textContent.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)))||0;
+    n--;
+    if(n<=0){sp.textContent='تم ✓';b.disabled=true}else sp.textContent=ar(n);
+  });
+}
