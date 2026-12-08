@@ -1,4 +1,4 @@
-const C='hidaya-v13';
+const C='hidaya-v14';
 const AC='hidaya-audio';
 const FILES=["./", "index.html", "style.css", "app.js", "audio.js", "azkar.js", "manifest.webmanifest", "icon.svg", "q1.json", "q2.json", "q3.json", "q4.json", "q5.json", "q6.json", "q7.json", "q8.json", "q9.json", "q10.json", "q11.json", "q12.json", "q13.json"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(FILES.map(f=>fetch(f,{cache:'reload'}).then(r=>{if(r.ok)return c.put(f,r)})))).then(()=>self.skipWaiting()))});
