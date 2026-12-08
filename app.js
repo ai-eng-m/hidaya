@@ -61,7 +61,7 @@ function home(){
     h+=`<div class="card hero"><h2>بسم الله الرحمن الرحيم</h2><p>ابدأ القراءة، وهداية بتحفظلك وين وقفت تلقائياً.</p><a class="btn" href="#/read/1">ابدأ من الفاتحة</a></div>`;
   }
   const hr=new Date().getHours();
-  h+=`<div class="greet">${hr>=5&&hr<12?'صباح الخير':hr<18?'نهارك سعيد':'مساء الخير'} يا تسنيم 🤍</div>`;
+  h+=`<div class="greet">${hr>=5&&hr<12?'صباح الخير':hr<18?'نهارك سعيد':'مساء الخير'} 🤍</div>`;
   const doy=Math.floor((Date.now()-new Date(new Date().getFullYear(),0,0).getTime())/864e5);
   const ds=doy%114+1,da=(doy*7)%Q[ds-1].v.length+1;
   h+=`<a class="card votd" href="#/read/${ds}/${da}"><b>آية اليوم</b><p class="quran" style="font-size:calc(var(--fs)*.8)">${esc(Q[ds-1].v[da-1][0])} ﴿${ar(da)}﴾</p><small>${Q[ds-1].a} · الآية ${ar(da)}</small></a>`;
@@ -238,7 +238,7 @@ function settings(){
 
 function dedication(){
   const d=document.createElement('div');d.id='ded';
-  d.innerHTML=`<div class="box"><div class="orn">✦ ❁ ✦</div><div class="nm">هداية</div><div class="ln"></div><h2>هذا التطبيق إهداء إلى أمي الغالية<span class="mom">تسنيم سعيد قاعود <small>( إم محمد )</small></span></h2><p>اللهم امنحها الصحة والعافية،<br>وأطل في عمرها على طاعتك،<br>واجعل القرآن ربيع قلبها</p></div>`;
+  d.innerHTML=`<div class="box"><div class="orn">✦ ❁ ✦</div><div class="nm">هداية</div><div class="ln"></div><h2>رفيقك اليومي مع القرآن الكريم</h2><p>اللهم اجعل القرآن العظيم<br>ربيع قلوبنا ونور صدورنا<br>وجلاء همومنا 🤍</p></div>`;
   document.body.appendChild(d);
   const close=()=>{d.style.transition='opacity .7s';d.style.opacity=0;setTimeout(()=>d.remove(),700)};
   setTimeout(close,6500);d.onclick=close;
